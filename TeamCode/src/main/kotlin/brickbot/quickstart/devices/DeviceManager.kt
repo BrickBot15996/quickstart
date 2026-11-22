@@ -7,11 +7,13 @@ object DeviceManager {
 
     /**
      * This method adds a device to the device map.
-     * The DeviceManager does not allow multiple devices with the same name.
+     * Devices are keyed by wrapper type AND name: a second wrapper of the same type with the same
+     * name replaces the first, but different wrapper types may share a name. This lets a
+     * BrickEncoder read the encoder port of a motor that is also wrapped as a BrickMotor.
      * @param device The device to add to the map.
      */
     fun addDevice(device: BrickDevice) {
-        deviceList[device.deviceName] = device
+        deviceList["${device::class.java.simpleName}:${device.deviceName}"] = device
     }
 
     fun clear() {

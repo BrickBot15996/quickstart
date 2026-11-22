@@ -83,3 +83,6 @@ lint/tmp/
 
 # hub memory files
 memory*
+
+# claude experiment
+claudecode/

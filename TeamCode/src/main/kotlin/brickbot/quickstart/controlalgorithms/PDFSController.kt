@@ -14,14 +14,17 @@ class PDFSController(
 ) {
     var feedforwardMultiplier = 1.0
         private set
-    var minPosition = Double.MIN_VALUE
+    // Position range used to interpolate the feedforward between minKF and maxKF.
+    // NaN until setLimits() is called; without limits the feedforward is minKF.
+    var minPosition = Double.NaN
         private set
-    var maxPosition = Double.MAX_VALUE
+    var maxPosition = Double.NaN
         private set
     var errorThreshold = 50.0
         private set
 
-    private var lastPosition = 0.0
+    // NaN until the first compute() call, so the first velocity is 0 instead of a spike.
+    private var lastPosition = Double.NaN
     private var target = 0.0
     private val timer: ElapsedTime = ElapsedTime()
 
@@ -46,8 +49,12 @@ class PDFSController(
         return setConstants(pdfsConstants.kP, pdfsConstants.kD, pdfsConstants.minKF, pdfsConstants.maxKF, pdfsConstants.kStatic)
     }
 
+    /**
+     * Sets a single (position-independent) kF. Throws if this controller uses an interpolated
+     * feedforward (minKF != maxKF); use setConstants() to change those.
+     */
     fun setKF(kF: Double): PDFSController {
-        if (minKF == maxKF) {
+        if (minKF != maxKF) {
             throw IllegalArgumentException("You tried to set a singular kF to a PDFSController with a min and max kF.")
         }
         minKF = kF
@@ -68,7 +75,15 @@ class PDFSController(
         return this
     }
 
+    /**
+     * Sets the position range for the feedforward interpolation: minKF is applied at minPosition,
+     * maxKF at maxPosition, linearly in between and clamped outside. It does NOT clamp the target
+     * or the output.
+     */
     fun setLimits(minPosition: Double, maxPosition: Double): PDFSController {
+        if (!(minPosition < maxPosition)) {
+            throw IllegalArgumentException("minPosition ($minPosition) must be smaller than maxPosition ($maxPosition).")
+        }
         this.minPosition = minPosition
         this.maxPosition = maxPosition
 
@@ -82,13 +97,33 @@ class PDFSController(
 
     fun compute(currentPosition: Double): Double {
         val error = target - currentPosition
-        val currentVelocity = (lastPosition - currentPosition) / timer.seconds()
+
+        // Time since the previous compute() call, then restart the timer for the next one.
+        val dt = timer.seconds()
+        timer.reset()
+
+        // Derivative on measurement: velocity of the mechanism (position units per second).
+        val currentVelocity = if (lastPosition.isNaN() || dt <= 0.0) 0.0
+                              else (currentPosition - lastPosition) / dt
         lastPosition = currentPosition
 
-        val feedforwardPower = feedforwardMultiplier * (minKF + (maxKF - minKF) * minPosition / (maxPosition - minPosition))
+        val feedforwardPower = feedforwardMultiplier * getKF(currentPosition)
         val staticPower = if (abs(error) < errorThreshold) sign(error) * kStatic else 0.0
 
         return kP * error - kD * currentVelocity + staticPower + feedforwardPower
+    }
+
+    /**
+     * @return the kF at the given position: minKF if no limits are set or minKF == maxKF,
+     * otherwise linearly interpolated between minKF (at minPosition) and maxKF (at maxPosition),
+     * clamped to that range.
+     */
+    fun getKF(position: Double): Double {
+        if (minKF == maxKF || minPosition.isNaN() || maxPosition.isNaN()) {
+            return minKF
+        }
+        val ratio = Range.clip((position - minPosition) / (maxPosition - minPosition), 0.0, 1.0)
+        return minKF + (maxKF - minKF) * ratio
     }
 
     /**
@@ -100,7 +135,7 @@ class PDFSController(
             update(){
                 //...
                 controller.setFeedforwardMultiplier(sin(angle));
-                power = controller.calculate(motor.getPosition());
+                power = controller.compute(motor.getCurrentPosition());
                 //...
             }
         ```
