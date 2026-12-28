@@ -15,7 +15,7 @@ couldn't be confirmed from docs or source; check them before relying on them.
 
 ## 1. Gradle setup
 
-Currently commented out (with outdated versions) in `build.dependencies.gradle`. Enable it with:
+Enabled in `build.dependencies.gradle` since 2026-12-28:
 
 ```groovy
 repositories {
@@ -253,7 +253,7 @@ public final class PoseStorage { public static Pose autoEndPose = null; }
 
 
 ## Verified against the 3.0.2 jars (2026-11-22)
-- `new Foresight(null)` fails: `ForesightConfig` has ~12 required fields (controllers, brake matrices, max velocities, natural decelerations) and throws `IllegalStateException` if unset. Our placeholder config is in `org/brickbot/ftc/pedro/PedroConstants.java`; replace it with ForesightTuner output.
+- `new Foresight(null)` fails: `ForesightConfig` has ~12 required fields (controllers, brake matrices, max velocities, natural decelerations) and throws `IllegalStateException` if unset. Use ForesightTuner output.
 - The `new MecanumConfig(c -> {...})` / `new OctoQuadConfig(c -> {...})` lambda style and the OctoQuadConfig field names are correct.
 - An idle `follower.update()` only updates the localizer and sets drive power 0 (BRAKE/FLOAT).
-- Both libraries build on Kotlin 2.3.21 here (no bump needed so far).
+- Both libraries build on Kotlin 2.3.21 here (no bump needed).

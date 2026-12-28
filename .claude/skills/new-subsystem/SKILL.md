@@ -13,7 +13,7 @@ registered correctly. Read `references/QUICKSTART.md` §4–§6 first if it isn'
 | Fact | Source |
 |---|---|
 | Mechanism name and purpose | user |
-| Each device: type (`BrickMotor` / `BrickServo` / `BrickCRServo` / `BrickEncoder`) and **exact name in the hardware configuration** | `references/ROBOT.md`, otherwise ask the user |
+| Each device: type (`BrickMotor` / `BrickServo` / `BrickCRServo` / `BrickEncoder` / `BrickDigitalChannel`) and **exact name in the hardware configuration** | `references/ROBOT.md`, otherwise ask the user |
 | States/modes the mechanism needs (e.g. `IDLE`, `INTAKE`, `OUTTAKE`; or target positions) | user |
 | Control type: open-loop power, servo positions, `PDFSController`, `MotionProfile` + PDFS | user / ROBOT.md |
 | **Physical limits** (travel, rotation, servo range, max power, collision risks) with units | `references/ROBOT.md`. If a limit isn't there, **stop and ask**, then write the answer into ROBOT.md (CLAUDE.md rule 1). |

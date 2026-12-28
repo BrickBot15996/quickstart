@@ -15,8 +15,7 @@ Every OpMode must work identically with Panels disconnected or disabled (§6).
 
 ## 1. Gradle setup
 
-Currently commented out (`fullpanels:1.0.12` and its maven repo) in `build.dependencies.gradle`.
-Enable it with:
+Enabled in `build.dependencies.gradle` since 2026-12-28:
 
 ```groovy
 repositories {
@@ -32,8 +31,8 @@ dependencies {
   this project).
 - Individual plugin artifacts exist (`com.bylazar:configurables`, `telemetry`, `field`,
   `graph`, `gamepad`, …), but their versions weren't confirmed. Use `fullpanels`.
-- Kotlin users need kotlin-gradle-plugin **2.4.10 or newer** (Panels docs changelog). This
-  project has `kotlin_version = '2.3.21'`, which **must be bumped** before enabling Panels. (Update 2026-11-22: it compiled fine on 2.3.21 here with `fullpanels:1.0.20`; bump only if a build error appears.)
+- The Panels docs changelog asks for kotlin-gradle-plugin **2.4.10 or newer**. This project uses
+  `kotlin_version = '2.3.21'` and builds fine with it. Bump it only if a build error appears.
 - The docs warn about people skipping parts of the install guide. If a build or runtime problem
   appears, read the official install page in full.
 
@@ -158,6 +157,5 @@ Pinger, Lights, Limelight proxy, Camera stream, Themes, offline Docs. Research b
 - Read constants fresh every loop. Never cache them at construction.
 - One `telemetry.update()` per loop: BrickOpMode does it, so use `panels.update()` without the
   argument.
-- Bump the Kotlin Gradle plugin to ≥ 2.4.10 when enabling it.
 - Copy tuned values back into the code. Panels doesn't save them.
 - Banned at competitions (R704.D): disable it for event builds.

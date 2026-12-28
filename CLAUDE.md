@@ -66,8 +66,9 @@ GAME.md is the only game reference in the repo. If it doesn't answer a question,
   can check it safely.
 - Language level: Java 8 / Kotlin `jvmTarget 1.8` (`minSdk 24`). Don't use Java 9+ APIs.
 - External libraries: the team uses **Pedro Pathing 3** (path following and OctoQuad
-  localization) and **Panels** (live tuning of constants). Both are currently commented out in
-  `build.dependencies.gradle` and must be enabled before they're used. Streaming tools like
+  localization) and **Panels** (live tuning of constants). Both are enabled in
+  `build.dependencies.gradle` (`com.pedropathing:revhub:3.0.2`, `com.pedropathing:tuning:1.0.3`,
+  `com.bylazar:fullpanels:1.0.20`). Streaming tools like
   Panels and FTC Dashboard are **prohibited at competitions** (manual R704.D), so a competition
   OpMode must work identically with Panels disconnected.
 - Tunable values (servo positions, limits, gains) never go hard-coded into subsystems. They go

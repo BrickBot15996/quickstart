@@ -251,8 +251,7 @@ toggle, pose reset, and field- or robot-centric driving.
 Every value that will be tuned on the robot (servo positions, limits, offsets, powers, gains,
 the speed regression placeholder) goes in **constants classes** made of `public static` fields,
 one nested class per mechanism. They're annotated so they're **visible and editable in the Panels
-dashboard**. Panels is currently commented out in `build.dependencies.gradle` and must be enabled
-for this.
+dashboard**. Panels is enabled in `build.dependencies.gradle`.
 
 ⚠️ **Panels (and any streaming dashboard) is prohibited at competitions** (manual R704.D). Every
 OpMode must work identically with Panels disconnected, and competition builds must not stream.
@@ -293,8 +292,8 @@ Values to expose (initial value → meaning):
 3. **Break beams:** use the quickstart's `BrickDigitalChannel` (added 2026-12-28).
 4. **INIT movement:** resolved. AUTO INIT moves into the INIT state, TeleOp INIT moves nothing,
    and TeleOp moves on START (§4).
-5. **Pedro Pathing 3** handles path following and localization (OctoQuad). It's commented out in
-   `build.dependencies.gradle` and must be enabled. The quickstart's `Follower`/`Localizer` aren't
+5. **Pedro Pathing 3** handles path following and localization (OctoQuad). It's enabled in
+   `build.dependencies.gradle`. The quickstart's `Follower`/`Localizer` aren't
    used for driving.
 
 ---

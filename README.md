@@ -15,6 +15,7 @@ It's written in Kotlin and works from both Java and Kotlin. The examples below a
   [PDFS controller](#pdfs-controller) · [Motion profile](#motion-profile) ·
   [Updatables](#updatables) · [Localization](#localization) · [Robot class](#robot-class) ·
   [Recording and playback](#recording-and-playback)
+- [Included libraries](#included-libraries)
 - [Not finished yet](#not-finished-yet)
 - [Common mistakes](#common-mistakes)
 
@@ -55,6 +56,7 @@ project's Gradle version. Point `JAVA_HOME` at the JDK that comes with Android S
 | `TeamCode/src/main/kotlin/brickbot/quickstart/` | The framework. Change it only for general fixes. |
 | `TeamCode/src/main/java/org/brickbot/ftc/` | Your robot code goes here |
 | `TeamCode/src/main/java/org/brickbot/ftc/examplecode/` | Example subsystems, bindings and OpModes |
+| `build.dependencies.gradle` | Libraries and their versions |
 | `references/QUICKSTART.md` | Detailed behaviour and known bugs of every class |
 
 ## Your first OpMode
@@ -261,7 +263,9 @@ CommandScheduler.INSTANCE.schedule(
 | `SequentialCommand(commands...)` | Runs commands one after another |
 | `ParallelCommand(commands...)` | Runs commands together and finishes when all of them have |
 
-⚠️ `TimedCommand` takes **seconds** (`0.5`), the other commands take **milliseconds** (`500`). Every command also takes an optional name as its first
+⚠️ `TimedCommand` takes **seconds** (`0.5`), the other commands take **milliseconds** (`500`).
+
+Every command also takes an optional name as its first
 parameter. You need names to cancel commands or to declare conflicts:
 
 ```java
@@ -570,10 +574,24 @@ compare `getPlaybackPose()`, where the robot was at that moment of the recording
 `getLocalizer().getPosition()`. Both must start from the same position. `getPlaybackPose()` is
 `null` before the first recorded moment and after the last.
 
+## Included libraries
+
+These are set up in `build.dependencies.gradle`, so you can use them right away.
+
+| Library | Version | Use it for |
+|---|---|---|
+| [Pedro Pathing](https://pedropathing.com) | `revhub` 3.0.2, `tuning` 1.0.3 | Following paths in autonomous, and the tuners it needs |
+| [Panels](https://panels.bylazar.com) | `fullpanels` 1.0.20 | Changing constants, plotting values and drawing the field from a browser |
+
+- **Pedro Pathing** creates and drives the drive motors itself. Don't command the same motors through
+  `BrickMotor`. Most Pedro tutorials online are for older versions and don't work with version 3.
+- ⚠️ **Panels isn't allowed at competitions** (rule R704.D of the 2026–2027 manual bans streaming
+  tools). Remove or disable it for competition builds, and make sure your OpModes work without it.
+
 ## Not finished yet
 
 **`Follower`** isn't usable: it never updates its own position and mixes up degrees and radians.
-`references/QUICKSTART.md` has the details. Use a library such as Pedro Pathing instead.
+`references/QUICKSTART.md` has the details. Use Pedro Pathing instead.
 
 ## Common mistakes
 
