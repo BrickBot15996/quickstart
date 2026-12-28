@@ -6,6 +6,7 @@ import org.brickbot.ftc.examplecode.TeleOpBindings;
 
 import brickbot.quickstart.opmode.BrickOpMode;
 
+@com.qualcomm.robotcore.eventloop.opmode.Disabled
 @TeleOp(name = "TeleOpExample", group = "Examples")
 @brickbot.quickstart.opmode.annotations.Robot(robot = RobotHardware.class)
 @brickbot.quickstart.opmode.annotations.Bindings(bindings = TeleOpBindings.class)
