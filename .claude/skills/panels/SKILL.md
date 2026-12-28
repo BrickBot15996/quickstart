@@ -33,7 +33,7 @@ dependencies {
 - Individual plugin artifacts exist (`com.bylazar:configurables`, `telemetry`, `field`,
   `graph`, `gamepad`, …), but their versions weren't confirmed. Use `fullpanels`.
 - Kotlin users need kotlin-gradle-plugin **2.4.10 or newer** (Panels docs changelog). This
-  project has `kotlin_version = '2.3.21'`, which **must be bumped** before enabling Panels.
+  project has `kotlin_version = '2.3.21'`, which **must be bumped** before enabling Panels. (Update 2026-11-22: it compiled fine on 2.3.21 here with `fullpanels:1.0.20`; bump only if a build error appears.)
 - The docs warn about people skipping parts of the install guide. If a build or runtime problem
   appears, read the official install page in full.
 

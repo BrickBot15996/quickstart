@@ -23,6 +23,7 @@ class BrickMotor(deviceName: String): DcMotorEx, BrickDevice(deviceName) {
     override fun init(hwMap: HardwareMap) {
         System.out.println("Motor ${this.deviceName} init")
         motor = hwMap.get(DcMotorEx::class.java, deviceName)
+        lastPower = 0.0 // wrapper outlives the OpMode; the SDK zeroed the motor on stop
     }
 
     fun setWriteDelta(newWriteDelta: Double) {

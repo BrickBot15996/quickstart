@@ -69,8 +69,7 @@ initialization. Each name must be constructed **exactly once** in the code.
 
 ### 3.1 Drivetrain
 
-**Purpose:** move the robot. Driven through Pedro Pathing in autonomous. TeleOp drive mode
-(field- or robot-centric): ?
+**Purpose:** move the robot. Driven through Pedro Pathing in autonomous. TeleOp drive mode: **field-centric**
 
 | Property | Value |
 |---|---|
@@ -132,9 +131,9 @@ them.
 
 **Aiming** (user's spec):
 - **Target = center of the upward-facing opening of our CELL on the robot's half of the field**
-  (GAME.md §5.1 aim points). Robot at y < 182.88 aims at our near CELL; at y > 182.88, our far
+  (GAME.md §5.1 aim points). Robot at y < 72 aims at our near CELL; at y > 72, our far
   CELL. You can't shoot at the CELL on the other half, so whether it's up isn't tracked.
-- **Deadzone (hysteresis) around the center line** y = 182.88. The target only switches once
+- **Deadzone (hysteresis) around the center line** y = 72. The target only switches once
   the robot is past the center line by more than a tunable distance, so it doesn't flip back and
   forth between the CELLS near the middle.
 - **Shot origin = the turret's rotation axis, not the robot center.** The turret is offset from
@@ -266,8 +265,8 @@ list the placeholders they add.
 Values to expose (initial value → meaning):
 - Turret: center position (0.5), min/max angle (−135°/+135°), degrees per servo position,
   left/right offset (0°), `turretOffset` from the robot's rotation center along forward/back
-  (0 cm).
-- Aiming: center-line deadzone (cm), aim point coordinates (from GAME.md §5.1).
+  (0 in).
+- Aiming: center-line deadzone (in), aim point coordinates (from GAME.md §5.1).
 - Hood: min/max positions (for 10° and 32.5°), placeholder near the middle, regression
   placeholder for `hoodForDistance`.
 - Stopper: open / closed.
@@ -307,6 +306,7 @@ Answers the user gave to agents, newest first. Also update the section the answe
 
 | Date | Question | Answer | Updated section |
 |---|---|---|---|
+| 2026-11-22 | Code-writing round answers | Shooter encoder name: the user edits `DeviceNames.SHOOTER_ENCODER` manually. Break beams read **high** when broken (wired correctly). `shooter2` spins **opposite** to `shooter1` (`shooter2Reversed = true`). Hood/turret directions, flywheel max ticks/s: unknown until the robot exists (tuned). **Max flywheel power 1.0.** Reverse and intake toggle must be **ignored while the shooting sequence is on**. TeleOp drive: **field-centric**; reverse is **held**. Autonomous start poses/paths: Claude chooses (GAME.md §3). Pedro hardware values come from the tuners. No over-current/jam protection wanted. Examples stay `@Disabled`. **Claude never makes git commits.** | §3.4, §3.6, GAME.md §3 |
 | 2026-11-22 | Dimensions, pose reset spot | 16.24 in long incl. 2.86 in intake, 13.39 in wide. Center 9.55 in from the front (intake), 6.69 in from the side. Reset: in the origin corner, parallel to the origin wall, intake into the corner → (9.55, 6.69, 180°). | §1, GAME.md §3 |
 | 2026-11-22 | TeleOp pose, reverse, units, flywheel target | Carry the auto pose over **and** add a pose-reset button. Reverse runs both motors with the dropdown down. Intake on with 4 balls → immediate stop + lift is fine. `speedForDistance` → ticks/s, `hoodForDistance` → degrees. Distances and autonomous coordinates in **inches**. The flywheel target follows the distance continuously. Gamepad layout: pending (driver). | §1, §3.2–3.4, GAME.md §2.2 |
 | 2026-11-22 | Turret blind zone, offset, shooting details, flywheel control | Hold at the nearer limit in the blind zone, no feedback. Offset only forward/back. Stopper closes and motors stop together. Sequence overrides the intake toggle, and the intake is off after it. Speed tolerance 50. Full power when far below target. Quickstart encoder fix approved. | §3.3, §3.4, §5, §6 |

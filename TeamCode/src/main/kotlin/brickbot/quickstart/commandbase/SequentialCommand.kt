@@ -19,7 +19,7 @@ class SequentialCommand @JvmOverloads constructor(
     }
 
     override fun clone(): Command {
-        return ParallelCommand(
+        return SequentialCommand(
             commandName, commands.map { it.clone() }.toMutableList()
         )
     }

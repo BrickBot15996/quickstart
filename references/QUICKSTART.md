@@ -134,10 +134,8 @@ arguments (for example `InstantCommand(unitFunction = { ... })`) or pass a name.
 Timing details: every timer (Sleep, Timed, WaitUntil) **starts on the first `run()`**, not when
 the command is constructed. So inside a Sequential it starts when that step is reached.
 
-⚠️ **Bug: `SequentialCommand.clone()` returns a `ParallelCommand`.** The scheduler always
-clones, so **a scheduled SequentialCommand currently runs all its children in parallel.** This
-includes sequentials nested inside other groups, since group `clone()` clones its children. Fix
-the `clone()` before you rely on sequencing.
+`SequentialCommand.clone()` returns a `SequentialCommand` (fixed 2026-11-22; it used to return a
+`ParallelCommand`, which ran all steps at once).
 
 The group commands change their internal list as they run (children are removed). The
 `MutableList` constructor uses the list you give it directly, so don't reuse that list. Instances
@@ -191,6 +189,8 @@ its constructor**, and implement the matching SDK interface (`DcMotorEx`, `Servo
 - `initDevices` runs once, before `onInit()` (see §2). It is never cleared between OpModes.
 
 ### Write caching (main behaviour to know)
+Each wrapper's `init()` resets its last-written cache (wrappers outlive an OpMode), so the first command of every OpMode is always sent.
+
 | Wrapper | Default `writeDelta` | Rule |
 |---|---|---|
 | `BrickMotor.setPower` | 0.05 | Clipped to [-1, 1]. Written only if `|new − last| > writeDelta` **or** the new value is exactly 0 and the last wasn't. |
@@ -391,5 +391,5 @@ and run. The list is **cleared when the OpMode stops**, so register again in eac
 5. Register `Updatable`s (profiles, localizers, follower) in `onInit` every run.
 6. Declare `addConflictGroup` in `onInit` or later. Remember that timeouts are in **ms**, and
    don't schedule from inside a command.
-7. Before relying on `SequentialCommand`, `Follower`, or
+7. Before relying on `Follower` or
    Recording/Playback, fix or work around the bugs listed above.

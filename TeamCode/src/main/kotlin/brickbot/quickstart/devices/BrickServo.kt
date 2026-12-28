@@ -16,6 +16,7 @@ class BrickServo(deviceName: String): Servo, BrickDevice(deviceName) {
 
     override fun init(hwMap: HardwareMap) {
         servo = hwMap.get(Servo::class.java, deviceName)
+        initialized = false // the first setPosition of every OpMode is always sent
     }
 
     fun setWriteDelta(newWriteDelta: Double) {

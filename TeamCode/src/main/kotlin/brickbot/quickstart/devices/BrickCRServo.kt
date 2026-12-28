@@ -16,6 +16,7 @@ class BrickCRServo(deviceName: String): CRServo, BrickDevice(deviceName) {
 
     override fun init(hwMap: HardwareMap) {
         crServo = hwMap.get(CRServo::class.java, deviceName)
+        lastPower = 0.0
     }
 
     fun setWriteDelta(newWriteDelta: Double) {

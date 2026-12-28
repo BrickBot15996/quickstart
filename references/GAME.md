@@ -118,7 +118,10 @@ A legal start (G304) must be:
 
 | Name | x (in) | y (in) | heading (deg) | Notes |
 |---|---|---|---|---|
-| ? | ? | ? | ? | ? |
+| Auto start (chosen by Claude at the user's request, 2026-11-22) | 40 | 6.69 | 0 | Robot side touching the origin wall (y = 0), parallel to it, intake toward +X. Body x ∈ [33.3, 49.6], y ∈ [0, 13.4]: inside our half (x ≤ 72), outside the GARDEN/LOADING ZONE/FLOWERS, fits the 18 in cube. |
+| Park pose (auto end) | 14 | 104 | 90 | Intake toward +Y. Body x ∈ [7.3, 20.7], y ∈ [97.3, 113.6]: partly inside our LOADING ZONE (x 0–11, y 96–120) for PARK. |
+
+**Autonomous plan (v1):** shoot the 4 preloads from the start pose (distance to our near CELL ≈ 55 in, target 70° off the intake direction, so the turret reaches it), then drive off the wall (LEAVE) to the park pose via (20, 40), staying well clear of the HIVE footprint (x ≥ 47.3) and our-wall FLOWER (x ≤ 5).
 
 **TeleOp pose-reset spot** (not a match start position): the robot is backed into the
 **origin corner**, **parallel to the origin wall** (audience wall for red, far wall for blue),
