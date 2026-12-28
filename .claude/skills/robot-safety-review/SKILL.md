@@ -55,7 +55,8 @@ For each item, either find concrete evidence it's fine or report a finding.
 - Closed loops have no path to unbounded output, and the output is clipped to a sane max power.
 - At a limit, the code doesn't push continuously into a hard stop (stall → burned motor or
   stripped gears). Check the feedforward and kStatic contributions at the end positions.
-- Every `WaitUntilCommand`/`TimedCommand` waiting on hardware has a **finite timeout** (ms).
+- Every `WaitUntilCommand`/`TimedCommand` waiting on hardware has a **finite timeout**
+  (`WaitUntilCommand` in ms, `TimedCommand` in **seconds**).
 - Sensor failure or disconnection (e.g. distance sensor returns 0 or max) doesn't command full
   power.
 
@@ -78,14 +79,12 @@ For each item, either find concrete evidence it's fine or report a finding.
   a `BrickMotor`'s name is fine and intended.)
 - Devices/subsystems constructed after init (in `onInit` or later, or lazily) are never
   initialized.
-- `SequentialCommand` scheduled while its `clone()` still returns `ParallelCommand`: the steps
-  all run at once.
 - Small power changes swallowed by `writeDelta` (default 0.05) on closed-loop motors.
 - `schedule`/`remove` called from inside a running command.
 - `PDFSController.compute()` called more or less than once per loop (it skews the D term's `dt`).
-- Reliance on the `Follower` or
-  Recording/Playback without the documented bugs fixed.
-- `MotionProfile`/`PinpointLocalizer` used without `update()` every loop.
+- Reliance on the `Follower` without the documented bugs fixed.
+- `@Playback` treated as position-accurate: it replays inputs open loop and drifts.
+- `MotionProfile`, or a localizer not passed through `@Localizer`, used without `update()` every loop.
 - Degrees passed to `Math.sin/cos` (they expect radians); heading error not wrapped to ±180°.
 - `@Bindings` missing on any OpMode.
 

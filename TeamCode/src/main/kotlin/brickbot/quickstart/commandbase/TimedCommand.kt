@@ -6,18 +6,19 @@ import java.util.function.BooleanSupplier
 class TimedCommand @JvmOverloads constructor(
     commandName: String = "",
     private val function: BooleanSupplier,
-    private val timeoutMs: Long
+    private val timeoutSeconds: Double
 ): Command(commandName) {
+    private val timeoutMs: Long = (timeoutSeconds * 1000).toLong()
     private lateinit var timer: ElapsedTime
 
     @JvmOverloads
-    constructor(commandName: String = "", function: Runnable, timeoutMs: Long): this(
+    constructor(commandName: String = "", function: Runnable, timeoutSeconds: Double): this(
         commandName,
         BooleanSupplier {
             function.run()
             false
         },
-        timeoutMs
+        timeoutSeconds
     )
 
     override fun run(): Boolean {
@@ -30,6 +31,6 @@ class TimedCommand @JvmOverloads constructor(
     }
 
     override fun clone(): Command {
-        return TimedCommand(commandName, function, timeoutMs)
+        return TimedCommand(commandName, function, timeoutSeconds)
     }
 }

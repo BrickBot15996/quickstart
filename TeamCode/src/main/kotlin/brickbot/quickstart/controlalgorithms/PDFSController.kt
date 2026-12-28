@@ -5,6 +5,16 @@ import com.qualcomm.robotcore.util.Range
 import kotlin.math.abs
 import kotlin.math.sign
 
+/**
+ * Position controller: P + D (on measurement) + feedforward + static friction.
+ *
+ * output = kP·error − kD·velocity + sign(error)·kStatic (only when |error| < errorThreshold)
+ *          + feedforwardMultiplier·getKF(current)
+ *
+ * error = target − current. velocity = (current − last) / dt, in position units per second,
+ * where dt is the time since the previous compute() call. Call compute() exactly once per loop.
+ * The output is not clipped.
+ */
 class PDFSController(
     var kP: Double,
     var kD: Double,
@@ -14,18 +24,18 @@ class PDFSController(
 ) {
     var feedforwardMultiplier = 1.0
         private set
-    // Position range used to interpolate the feedforward between minKF and maxKF.
-    // NaN until setLimits() is called; without limits the feedforward is minKF.
-    var minPosition = Double.NaN
+    var minPosition = Double.NEGATIVE_INFINITY
         private set
-    var maxPosition = Double.NaN
+    var maxPosition = Double.POSITIVE_INFINITY
         private set
     var errorThreshold = 50.0
         private set
+    var target = 0.0
+        private set
 
-    // NaN until the first compute() call, so the first velocity is 0 instead of a spike.
-    private var lastPosition = Double.NaN
-    private var target = 0.0
+    private var limitsSet = false
+    private var lastPosition = 0.0
+    private var hasLastPosition = false
     private val timer: ElapsedTime = ElapsedTime()
 
     constructor(kP: Double, kD: Double, kF: Double, kStatic: Double): this(kP, kD, kF, kF, kStatic)
@@ -49,13 +59,10 @@ class PDFSController(
         return setConstants(pdfsConstants.kP, pdfsConstants.kD, pdfsConstants.minKF, pdfsConstants.maxKF, pdfsConstants.kStatic)
     }
 
-    /**
-     * Sets a single (position-independent) kF. Throws if this controller uses an interpolated
-     * feedforward (minKF != maxKF); use setConstants() to change those.
-     */
+    /** Sets a single kF. Throws if this controller uses an interpolated kF (minKF != maxKF). */
     fun setKF(kF: Double): PDFSController {
         if (minKF != maxKF) {
-            throw IllegalArgumentException("You tried to set a singular kF to a PDFSController with a min and max kF.")
+            throw IllegalStateException("setKF() sets a single kF, but this PDFSController has an interpolated kF (minKF != maxKF). Use setConstants() instead.")
         }
         minKF = kF
         maxKF = kF
@@ -76,16 +83,36 @@ class PDFSController(
     }
 
     /**
-     * Sets the position range for the feedforward interpolation: minKF is applied at minPosition,
-     * maxKF at maxPosition, linearly in between and clamped outside. It does NOT clamp the target
-     * or the output.
+     * Positions where kF equals minKF and maxKF. Only affects the feedforward interpolation:
+     * it does NOT clamp the target or the output.
      */
     fun setLimits(minPosition: Double, maxPosition: Double): PDFSController {
         if (!(minPosition < maxPosition)) {
-            throw IllegalArgumentException("minPosition ($minPosition) must be smaller than maxPosition ($maxPosition).")
+            throw IllegalArgumentException("setLimits() needs minPosition < maxPosition (got $minPosition, $maxPosition).")
         }
         this.minPosition = minPosition
         this.maxPosition = maxPosition
+        limitsSet = true
+
+        return this
+    }
+
+    /**
+     * The kF used at [position]: minKF at minPosition, maxKF at maxPosition, linear in between,
+     * clamped outside. Returns minKF when kF is single or setLimits() was never called.
+     */
+    fun getKF(position: Double): Double {
+        if (!limitsSet || minKF == maxKF) return minKF
+        val t = Range.clip((position - minPosition) / (maxPosition - minPosition), 0.0, 1.0)
+        return minKF + (maxKF - minKF) * t
+    }
+
+    /**
+     * Forgets the previous position, so the next compute() uses velocity 0. Call it when the
+     * controller starts being used again after a pause (or after the position was reset).
+     */
+    fun reset(): PDFSController {
+        hasLastPosition = false
 
         return this
     }
@@ -98,14 +125,12 @@ class PDFSController(
     fun compute(currentPosition: Double): Double {
         val error = target - currentPosition
 
-        // Time since the previous compute() call, then restart the timer for the next one.
         val dt = timer.seconds()
         timer.reset()
-
-        // Derivative on measurement: velocity of the mechanism (position units per second).
-        val currentVelocity = if (lastPosition.isNaN() || dt <= 0.0) 0.0
-                              else (currentPosition - lastPosition) / dt
+        val currentVelocity =
+            if (hasLastPosition && dt > 1e-6) (currentPosition - lastPosition) / dt else 0.0
         lastPosition = currentPosition
+        hasLastPosition = true
 
         val feedforwardPower = feedforwardMultiplier * getKF(currentPosition)
         val staticPower = if (abs(error) < errorThreshold) sign(error) * kStatic else 0.0
@@ -114,27 +139,14 @@ class PDFSController(
     }
 
     /**
-     * @return the kF at the given position: minKF if no limits are set or minKF == maxKF,
-     * otherwise linearly interpolated between minKF (at minPosition) and maxKF (at maxPosition),
-     * clamped to that range.
-     */
-    fun getKF(position: Double): Double {
-        if (minKF == maxKF || minPosition.isNaN() || maxPosition.isNaN()) {
-            return minKF
-        }
-        val ratio = Range.clip((position - minPosition) / (maxPosition - minPosition), 0.0, 1.0)
-        return minKF + (maxKF - minKF) * ratio
-    }
-
-    /**
      * @param multiplier value between -1 and 1
      * Example: consider a pivoting arm, you would want the feedforward
-     * to scale sinusoidally with the arm's angle from the ground:
+     * to scale with the cosine of the arm's angle from horizontal:
      * for the pivot motor:
         ```
-            update(){
+            compute(){
                 //...
-                controller.setFeedforwardMultiplier(sin(angle));
+                controller.setFeedforwardMultiplier(Math.cos(angle));
                 power = controller.compute(motor.getCurrentPosition());
                 //...
             }

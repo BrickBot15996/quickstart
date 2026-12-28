@@ -19,16 +19,19 @@ abstract class Subsystem {
     abstract fun compute()
     abstract fun write()
 
-    fun setReadIntervalMs(readIntervalMs: Int) {
+    fun setReadIntervalMs(readIntervalMs: Int): Subsystem {
         this.readIntervalMs = readIntervalMs
+        return this
     }
 
-    fun setComputeIntervalMs(computeIntervalMs: Int) {
+    fun setComputeIntervalMs(computeIntervalMs: Int): Subsystem {
         this.computeIntervalMs = computeIntervalMs
+        return this
     }
 
-    fun setWriteIntervalMs(writeIntervalMs: Int) {
+    fun setWriteIntervalMs(writeIntervalMs: Int): Subsystem {
         this.writeIntervalMs = writeIntervalMs
+        return this
     }
 
     /**

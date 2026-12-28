@@ -16,7 +16,6 @@ public class Tuning extends BrickOpMode {
     public void onInit() {
         RobotHardware.getInstance().gamepad1 = gamepad1;
         RobotHardware.getInstance().gamepad2 = gamepad2;
-        RobotHardware.getInstance().init();
         robot = RobotHardware.getInstance();
     }
 

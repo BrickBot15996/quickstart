@@ -12,7 +12,7 @@ public class Indexer extends Subsystem {
     private BrickMotor indexerMotor;
 
     public Indexer() {
-        indexerMotor = new BrickMotor("intakeMotor");
+        indexerMotor = new BrickMotor("indexer");
     }
 
 

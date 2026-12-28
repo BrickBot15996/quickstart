@@ -1,73 +1,57 @@
 package brickbot.quickstart.devices
 
+import com.qualcomm.robotcore.hardware.DcMotorControllerEx
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.HardwareDevice
 import com.qualcomm.robotcore.hardware.HardwareMap
 
 /**
- * Read-only access to the encoder port of a motor port.
+ * Read-only access to the encoder on a motor port. [deviceName] is the configuration name of the
+ * motor on that port; it may be the same name as a [BrickMotor] (DeviceManager keys by type + name).
  *
- * The encoder is read through the motor device of that port, so [deviceName] is the configuration
- * name of the motor on that port. It may be the same name as a [BrickMotor] (e.g. an external
- * encoder plugged into a drive motor's encoder port).
- *
- * Reset and direction are handled in software, so this class never changes the motor's run mode
- * or direction (which would affect the motor that shares the port).
+ * Reads go through the motor controller by port, so they are raw: the direction of a motor
+ * sharing the port does not affect them. [reset] and [setReversed] are software only and never
+ * change the motor's run mode or direction.
  */
 class BrickEncoder(deviceName: String): HardwareDevice, BrickDevice(deviceName) {
     private lateinit var motor: DcMotorEx
+    private lateinit var controller: DcMotorControllerEx
+    private var port = 0
 
     private var offset = 0
     private var sign = 1
 
     override fun init(hwMap: HardwareMap) {
         motor = hwMap.get(DcMotorEx::class.java, deviceName)
+        controller = motor.controller as DcMotorControllerEx
+        port = motor.portNumber
     }
 
-    /**
-     * @param reversed true to invert the sign of the position and velocity.
-     */
-    fun setReversed(reversed: Boolean) {
-        val newSign = if (reversed) -1 else 1
-        if (newSign != sign) {
-            // Keep the same zero point: the reading simply changes sign.
-            offset = -offset
-            sign = newSign
-        }
-    }
+    private fun rawPosition(): Int = controller.getMotorCurrentPosition(port)
 
-    /**
-     * @return the position in ticks since the last [reset] (or since init).
-     */
-    fun getCurrentPosition(): Int {
-        return sign * motor.currentPosition - offset
-    }
+    /** @return ticks since the last [reset], with the sign set by [setReversed]. */
+    fun getCurrentPosition(): Int = sign * (rawPosition() - offset)
 
-    /**
-     * @return the velocity in ticks per second.
-     */
-    fun getVelocity(): Double {
-        return sign * motor.velocity
-    }
+    /** @return velocity in ticks per second, with the sign set by [setReversed]. */
+    fun getVelocity(): Double = sign * controller.getMotorVelocity(port)
 
-    /**
-     * Sets the current position to 0 without touching the motor's run mode.
-     */
+    /** Makes the current position read as 0. Software only. */
     fun reset() {
-        offset = sign * motor.currentPosition
+        offset = rawPosition()
     }
 
-    override fun getManufacturer(): HardwareDevice.Manufacturer? {
-        return motor.manufacturer
+    /** Flips the sign of position and velocity. Software only. */
+    fun setReversed(reversed: Boolean) {
+        sign = if (reversed) -1 else 1
     }
 
-    override fun getConnectionInfo(): String? {
-        return motor.connectionInfo
-    }
+    fun isReversed(): Boolean = sign < 0
 
-    override fun getVersion(): Int {
-        return motor.version
-    }
+    override fun getManufacturer(): HardwareDevice.Manufacturer? = motor.manufacturer
+
+    override fun getConnectionInfo(): String? = motor.connectionInfo
+
+    override fun getVersion(): Int = motor.version
 
     override fun resetDeviceConfigurationForOpMode() {
         motor.resetDeviceConfigurationForOpMode()

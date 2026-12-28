@@ -1,6 +1,5 @@
 package brickbot.quickstart.follower
 
-import brickbot.quickstart.updatable.Updatable
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver
 import com.qualcomm.robotcore.hardware.HardwareMap
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit
@@ -8,7 +7,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
 
-class PinpointLocalizer: Updatable, Localizer {
+/**
+ * Localizer for a goBILDA Pinpoint named "pinpoint". To use it with `@Localizer`, extend it and
+ * override `init(hwMap)` to set the pod offsets and directions after calling `super.init(hwMap)`.
+ */
+open class PinpointLocalizer: Localizer {
     private lateinit var pinpoint: GoBildaPinpointDriver
     private lateinit var hardwareMap: HardwareMap
 
@@ -60,12 +63,16 @@ class PinpointLocalizer: Updatable, Localizer {
         return pinpoint.getHeading(unnormalizedAngleUnit)
     }
 
-    fun setEncoderDirection(directionStrafe: GoBildaPinpointDriver.EncoderDirection, directionForward: GoBildaPinpointDriver.EncoderDirection) {
-        pinpoint.setEncoderDirections(directionStrafe, directionForward)
+    fun setEncoderDirection(directionForward: GoBildaPinpointDriver.EncoderDirection, directionStrafe: GoBildaPinpointDriver.EncoderDirection) {
+        pinpoint.setEncoderDirections(directionForward, directionStrafe)
     }
 
     fun setEncoderOffsets(offsetStrafe: Double, offsetForward: Double, distanceUnit: DistanceUnit) {
         pinpoint.setOffsets(offsetStrafe, offsetForward, distanceUnit)
+    }
+
+    override fun init(hwMap: HardwareMap) {
+        setHardwareMap(hwMap).init()
     }
 
     fun init() {

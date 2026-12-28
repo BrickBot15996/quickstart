@@ -4,10 +4,12 @@ import android.widget.AlphabetIndexer;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.brickbot.ftc.examplecode.subsystems.Indexer;
 import org.brickbot.ftc.examplecode.subsystems.Intake;
 import org.brickbot.ftc.examplecode.subsystems.MecanumDrive;
+import org.jetbrains.annotations.NotNull;
 
 import brickbot.quickstart.devices.BrickMotor;
 import brickbot.quickstart.subsystems.Robot;
@@ -43,7 +45,7 @@ public class RobotHardware extends Robot {
         return INSTANCE;
     }
     @Override
-    public void init() {
+    public void init(@NotNull HardwareMap hwMap) {
         System.out.println("Init robot");
     }
 

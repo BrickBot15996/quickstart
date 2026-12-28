@@ -24,9 +24,8 @@ Creates a `BrickOpMode` subclass and the `Bindings` it needs. Read `references/Q
 - Annotate with **`@TeleOp` or `@Autonomous`** and **always with `@Bindings`**, even for
   Autonomous. `handleAnnotations` dereferences it unconditionally.
 - Override **all four**: `onInit`, `initLoop`, `onStart`, `run` (empty bodies are fine).
-- **Do not use** `@Robot` (ignored), `@Localizer`, `@Recording` or `@Playback`. They're broken
-  or unimplemented (QUICKSTART.md §2, §8). If the user asks for them, explain that and offer to
-  fix the quickstart first.
+- Optional: `@Robot`, `@Localizer`, `@Recording` (TeleOp) and `@Playback` (Autonomous). Read
+  QUICKSTART.md §2, §4 and §8 before using them. With `@Robot`, don't call the robot's `init` yourself.
 - **Never block**: no `sleep()`, no `while` loops, no waiting in any method. `run()` is called
   once per loop by the base class. (The example `Tuning.run()` calls `sleep(10)`; don't copy that.)
 - Telemetry: only `telemetry.addData/addLine`. **Don't call `telemetry.update()`**, the base class
@@ -92,11 +91,6 @@ public class MainTeleOp extends BrickOpMode {
 
 Build the routine from commands and schedule it once in `onStart()`.
 
-⚠️ **Check `SequentialCommand.clone()` first.** While it returns `new ParallelCommand(...)`, a
-scheduled `SequentialCommand` runs all its steps **at the same time**. If the bug is still
-there, stop and tell the user. Offer to fix it (change it to return `SequentialCommand`, then
-update QUICKSTART.md §3). Don't write an autonomous that relies on sequencing until it's fixed.
-
 ```java
 @Autonomous(name = "Auto Red Left", group = "Competition", preselectTeleOp = "TeleOp")
 @Bindings(bindings = EmptyBindings.class)
@@ -105,7 +99,7 @@ public class AutoRedLeft extends BrickOpMode {
 
     private final Command routine = new SequentialCommand("auto",
         new InstantCommand("liftHigh", () -> robot.lift.setState(Lift.LiftState.HIGH)),
-        new WaitUntilCommand("waitLift", robot.lift::atTarget, 2000),   // timeouts are in MILLISECONDS
+        new WaitUntilCommand("waitLift", robot.lift::atTarget, 2000),   // milliseconds (only TimedCommand takes seconds)
         new InstantCommand("open", () -> robot.claw.setState(Claw.ClawState.OPEN)),
         new SleepCommand("drop", 300)
     );

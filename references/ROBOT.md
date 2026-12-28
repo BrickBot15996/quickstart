@@ -60,7 +60,7 @@ initialization. Each name must be constructed **exactly once** in the code.
 | `stopper` | `BrickServo` | Shooter stopper | |
 | `dropdown` | `BrickServo` | Intake: raises/lowers roller row 1 | |
 | `flowerRamp` | `BrickServo` | Flower ramp | |
-| `sensor1` … `sensor4` | Digital (break beam) | Intake ball slots | **`sensor1` is at the intake entrance, `sensor4` at the top.** Which logic level means "beam broken": ? There's no quickstart wrapper for digital sensors (§6, note 3). |
+| `sensor1` … `sensor4` | Digital (break beam) | Intake ball slots | **`sensor1` is at the intake entrance, `sensor4` at the top.** Which logic level means "beam broken": ? Use `BrickDigitalChannel` (§6, note 3). |
 | `octoquad` | OctoQuad (via Pedro Pathing) | Localization | |
 
 ---
@@ -290,8 +290,7 @@ Values to expose (initial value → meaning):
    constant. Pedro Pathing may create the drive motors itself, which is also fine.
 2. **Velocity control:** `PDFSController` is a position controller. The flywheel needs a velocity
    loop (feedforward + P on the velocity error, or similar).
-3. **Break beams:** the quickstart has no wrapper for digital sensors. They need one (or an SDK
-   `DigitalChannel` read in the subsystem's `read()`).
+3. **Break beams:** use the quickstart's `BrickDigitalChannel` (added 2026-12-28).
 4. **INIT movement:** resolved. AUTO INIT moves into the INIT state, TeleOp INIT moves nothing,
    and TeleOp moves on START (§4).
 5. **Pedro Pathing 3** handles path following and localization (OctoQuad). It's commented out in

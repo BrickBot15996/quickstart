@@ -16,7 +16,6 @@ public class TeleOpExample extends BrickOpMode {
 
         RobotHardware.getInstance().gamepad1 = gamepad1;
         RobotHardware.getInstance().gamepad2 = gamepad2;
-        RobotHardware.getInstance().init();
 
         getHubManager().disableExpansionHubCaching();
     }

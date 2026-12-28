@@ -14,6 +14,9 @@ object HubManager {
     private var isExpansionHubCachingEnabled = true
 
     fun init(hardwareMap: HardwareMap) {
+        // This object outlives the OpMode, so undo any disableExpansionHubCaching() from the last one
+        isExpansionHubCachingEnabled = true
+
         try {
             val modules = hardwareMap.getAll(LynxModule::class.java)
             // Strategy 1: Find module where isParent() is true (Control Hub is always the parent module)

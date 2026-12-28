@@ -18,7 +18,7 @@ Controller app process, so its state carries over from one OpMode run to the nex
 | `opmode/` | `BrickOpMode`, `annotations/` | Base OpMode that runs all the infrastructure |
 | `commandbase/` | `Command`, `CommandScheduler`, 8 command types | Non-blocking command system |
 | `subsystems/` | `Subsystem`, `SubsystemManager`, `Robot` | read/compute/write subsystem loop |
-| `devices/` | `BrickMotor`, `BrickServo`, `BrickCRServo`, `BrickEncoder`, `BrickDevice`, `DeviceManager`, `HubManager` | Hardware wrappers that cache writes, plus bulk-read handling |
+| `devices/` | `BrickMotor`, `BrickServo`, `BrickCRServo`, `BrickEncoder`, `BrickDigitalChannel`, `BrickDevice`, `DeviceManager`, `HubManager` | Hardware wrappers that cache writes, plus bulk-read handling |
 | `controlalgorithms/` | `PDFSController`, `PDFSConstants`, `MotionProfile`, `ProfileConstraints` | Control loops |
 | `follower/` | `Follower`, `Localizer`, `PinpointLocalizer`, `Pose` | Mecanum point-to-point follower and goBILDA Pinpoint odometry |
 | `recordautonomous/` | `Bindings`, `RecordingData`, `RobotState` | Gamepad bindings, and recording TeleOp to replay as autonomous |
@@ -35,20 +35,21 @@ You must override all four abstract methods, even if you leave them empty:
 `onRecordingStart()` and `onRecordingEnd()` are optional (`open`).
 
 ### Execution order (`runOpMode`)
-1. **`handleAnnotations()`** reads and checks the annotations, **creates the `@Bindings` class**
-   with its no-arg constructor (reflection), handles the filename, and reads the recording file
-   for `@Playback`.
+1. **`handleAnnotations()`** reads and checks the annotations, gets the `@Robot` singleton, **creates
+   the `@Bindings` class** and then the `@Localizer` class with their no-arg constructors
+   (reflection), handles the filename, and reads the recording file for `@Playback`.
 2. **`initInfrastructure()`**:
    `CommandScheduler.reset()` → `DeviceManager.initDevices(hardwareMap)` →
-   `SubsystemManager.init(hardwareMap)` → `HubManager.init(hardwareMap)`.
+   `SubsystemManager.init(hardwareMap)` → `HubManager.init(hardwareMap)` → `localizer.init(hardwareMap)`
+   → `robot.init(hardwareMap)` → `robot.autonomousInit()` or `robot.teleOpInit()`.
 3. The user's `onInit()`.
 4. Init loop: `initLoop()` → `runInfrastructure()` → telemetry update.
 5. `waitForStart()`, then the user's `onStart()`.
-6. Main loop: `run()` → recording logic → `runInfrastructure()` → **`bindings.update(gamepad1, gamepad2)`**
-   → loop-frequency telemetry → `telemetry.update()`.
+6. Main loop: `run()` → `runInfrastructure()` → recording or playback logic →
+   **`bindings.update(gamepad1, gamepad2)`** (the recorded gamepads in a `@Playback` OpMode) → loop-frequency telemetry → `telemetry.update()`.
 7. `stopInfrastructure()`: `UpdatableManager.clear()` and `CommandScheduler.reset()`.
 
-`runInfrastructure()` runs `CommandScheduler.run()` → `SubsystemManager.run()` →
+`runInfrastructure()` runs `localizer.update()` → `robot.update()` → `CommandScheduler.run()` → `SubsystemManager.run()` →
 `UpdatableManager.run()` → `HubManager.clearCache()`.
 
 ### Consequences
@@ -58,6 +59,12 @@ You must override all four abstract methods, even if you leave them empty:
   first use of its `lateinit` hardware field throws `UninitializedPropertyAccessException`.
   The example `RobotHardware` singleton works only because the `TeleOpBindings` constructor
   calls `RobotHardware.getInstance()` in step 1.
+- **Never call a device method (`setDirection`, `setMode`, `setPower`, …) in a constructor, field
+  initializer or static initializer.** The SDK device inside a `Brick*` wrapper only exists after
+  `DeviceManager.initDevices`, so the call throws `UninitializedPropertyAccessException`. Do it in
+  `Subsystem.init(hwMap)`. When **Panels** is enabled this crashes the whole app: its `ClassFinder`
+  initializes every class at app start, so a throwing singleton fails in `<clinit>`, and every later
+  `getInstance()` throws `NoClassDefFoundError` until the app restarts.
 - Subsystems, commands and updatables **already run during the init loop**, so subsystem
   `write()` can move hardware before START.
 - `Bindings.update` runs **only after START**, and after the infrastructure in each loop. A
@@ -69,7 +76,8 @@ You must override all four abstract methods, even if you leave them empty:
   cleared in `runInfrastructure()`.
 - `loopFrequency` (protected) is the **average** frequency since START, not the current one.
 - Protected helpers you can use: `commandScheduler`, `subsystemManager`, `updatableManager`,
-  `hubManager`. In Java they are `getHubManager()` and so on.
+  `hubManager`, `localizer` (only with `@Localizer`, otherwise it throws) and `playbackPose` (§8). In
+  Java they are `getHubManager()` and so on.
 - `stopInfrastructure` does **not** clear `SubsystemManager` or `DeviceManager`. Subsystems and
   devices registered by an earlier OpMode stay in those singletons and are initialized and run
   again in later OpModes in the same app session (see §4 and §5).
@@ -79,10 +87,10 @@ You must override all four abstract methods, even if you leave them empty:
 |---|---|---|
 | `@TeleOp` / `@Autonomous` (SDK) | — | **One of them is required**, otherwise a RuntimeException is thrown. |
 | `@Bindings(bindings = X::class)` | `KClass<out recordautonomous.Bindings>` | The validation only asks for it in TeleOp or Playback, **but `handleAnnotations` dereferences it with `!!` every time, so in practice every BrickOpMode needs it** (an Autonomous without it throws an NPE). Use an empty Bindings subclass for autonomous. |
-| `@Localizer(localizer = X::class)` | `KClass<out follower.Localizer>` | Required by validation for TeleOp `@Recording`, but **it is never created** (the line is commented out, marked FIXME). |
+| `@Localizer(localizer = X::class)` | `KClass<out follower.Localizer>` | Required for `@Recording`, optional elsewhere. Created with its no-arg constructor, `init(hwMap)` on INIT, `update()` at the start of every loop (init loop included). |
 | `@Recording(filename)` | String | TeleOp only. See §8. |
-| `@Playback(filename)` | String | Autonomous only, needs `@Bindings`. **Not implemented** (the playback branch is empty). |
-| `@Robot(robot = X::class)` | `KClass<out subsystems.Robot>` | **Not wired up.** BrickOpMode never reads it (the internalRobot code is commented out). |
+| `@Playback(filename)` | String | Autonomous only, needs `@Bindings`. See §8. |
+| `@Robot(robot = X::class)` | `KClass<out subsystems.Robot>` | Must be a singleton: a static `getInstance()` or a Kotlin `object`, otherwise INIT throws. Never constructed by the framework, so it's the same instance your code uses. See §4. |
 
 Validation rules: an Autonomous can't be `@Recording`. A TeleOp can't be `@Playback`. A TeleOp
 needs `@Bindings`. A TeleOp with `@Recording` needs `@Localizer`.
@@ -118,7 +126,9 @@ and it **must never block**.
 ### Command types
 Every constructor takes `commandName` first, with a default of `""`. In Kotlin, use named
 arguments (for example `InstantCommand(unitFunction = { ... })`) or pass a name.
-**All timeouts are in milliseconds (`Long`), not seconds.**
+**Units differ: `SleepCommand` and `WaitUntilCommand` take milliseconds (`Long`), `TimedCommand`
+takes seconds (`Double`).** Java silently converts a `long` to `double`, so passing milliseconds to
+`TimedCommand` compiles and waits 1000× too long.
 
 | Class | Constructor (after name) | Finishes when | Notes |
 |---|---|---|---|
@@ -126,7 +136,7 @@ arguments (for example `InstantCommand(unitFunction = { ... })`) or pass a name.
 | `ConditionalCommand` | `BooleanSupplier` | The supplier returns true | The supplier is called once per loop. It is the action itself. |
 | `WaitUntilCommand` | `BooleanSupplier, timeoutMs = Long.MAX_VALUE` | Condition true or timeout | — |
 | `SleepCommand` | `timeoutMs` | Time passed | — |
-| `TimedCommand` | `BooleanSupplier, timeoutMs` **or** `Runnable, timeoutMs` | Supplier true or timeout. The Runnable form always runs until the timeout. | The Runnable is called every loop. |
+| `TimedCommand` | `BooleanSupplier, timeoutSeconds` **or** `Runnable, timeoutSeconds` (`Double`) | Supplier true or timeout. The Runnable form always runs until the timeout. | The Runnable is called every loop. |
 | `LoopCommand` | `command: Command, loopCount: Int` | The inner command has finished `loopCount` times | It runs a **Command** N times, not a method. It returns true one loop after the last iteration ends. `loopCount <= 0` finishes at once. |
 | `SequentialCommand` | `MutableList<Command>` or `vararg Command` | All children done, one after another | Children that finish in the same loop are chained within that loop (`while`). |
 | `ParallelCommand` | `MutableList<Command>` or `vararg Command` | All children done | It returns true **one loop after** the last child finishes. |
@@ -149,7 +159,7 @@ aren't meant to be re-run; schedule a clone instead, which the scheduler already
 - **Registers itself with `SubsystemManager` in its constructor** (the base `init` block).
 - Override `init(hwMap)`, `read()`, `compute()`, `write()`. Each loop, `read`, `compute` and
   `write` each run if their interval has passed: `setReadIntervalMs`, `setComputeIntervalMs`,
-  `setWriteIntervalMs`. The default is 0, meaning every loop. The order is always read → compute
+  `setWriteIntervalMs` (chainable, they return the `Subsystem`). The default is 0, meaning every loop. The order is always read → compute
   → write.
 - The intended pattern: read sensors in `read()`, run control logic in `compute()`, set
   motor/servo outputs in `write()`. Other code changes subsystem state through setters (see the
@@ -164,10 +174,11 @@ aren't meant to be re-run; schedule a clone instead, which the scheduler already
   insertion order. `clear()` exists but **BrickOpMode never calls it**.
 
 ### `Robot` (abstract)
-`init()`, `update()`, `autonomousInit()`, `teleOpInit()`. **None of these are called
-automatically** (see `@Robot` above). The example uses it as a hand-made singleton
-(`RobotHardware.getInstance()`) that holds the devices and subsystems and is shared with
-Bindings.
+`init(hwMap)`, `update()`, and the optional `autonomousInit()` and `teleOpInit()`. With `@Robot`,
+BrickOpMode calls them (see §2 for the order). `update()` also runs during the init loop. Don't call
+`init` yourself as well. Without `@Robot`, nothing calls them. The example uses a singleton
+(`RobotHardware.getInstance()`) that holds the devices and subsystems and is shared with Bindings.
+`hardwareMap` is a protected field for your own use; the framework doesn't set it.
 
 ---
 
@@ -175,7 +186,7 @@ Bindings.
 
 All wrappers extend `BrickDevice(deviceName)`, which **registers itself with `DeviceManager` in
 its constructor**, and implement the matching SDK interface (`DcMotorEx`, `Servo`, `CRServo`,
-`HardwareDevice`) by delegating to a `lateinit` SDK device that is fetched in `init(hwMap)`.
+`DigitalChannel`, `HardwareDevice`) by delegating to a `lateinit` SDK device that is fetched in `init(hwMap)`.
 `deviceName` must match the name in the Robot Controller configuration.
 
 ### `DeviceManager` (singleton)
@@ -213,9 +224,22 @@ that port**, and it may be the same as a `BrickMotor`.
 - `reset()` and `setReversed(boolean)` work **in software** (offset and sign). They never change
   the motor's run mode or direction, so a motor sharing the port is unaffected. Don't use the
   motor's `setDirection` to flip the encoder; use `setReversed`.
+- Reads go through the motor controller by port number (`DcMotorControllerEx`), so they are
+  **raw**: the direction set on a `BrickMotor` sharing the port does not flip them.
 - Reads come from the bulk cache (cleared once per loop) when the port is on a MANUAL-cached hub.
 - `close()` closes the underlying motor device, which is shared with any `BrickMotor` on the same
   port.
+
+### `BrickDigitalChannel`
+Wrapper for a digital port (break beam, limit switch, touch sensor). It implements the SDK
+`DigitalChannel`.
+- Constructor: `BrickDigitalChannel(name)` or `BrickDigitalChannel(name, inverted)`.
+- `init` gets the channel and sets it to **`Mode.INPUT`**.
+- `getState()` returns the **raw** logic level (true = HIGH). `isActive()` returns the level flipped
+  by `inverted`, so true means the sensor is triggered. Set `inverted = true` for active-low sensors.
+- `setInverted(boolean)` is software only, so it's safe in a constructor. Every other method passes
+  through to the SDK device and must wait until after `init`.
+- Reads come from the bulk cache when the port is on a MANUAL-cached hub.
 
 ### `HubManager` (singleton)
 - `init` finds the Control Hub (`isParent`, then a name containing "control", then the first
@@ -224,7 +248,7 @@ that port**, and it may be the same as a `BrickMotor`.
 - `clearCache()` is called at the end of every `runInfrastructure()`. Within one loop, all
   encoder and sensor reads that go through the hubs return the **same cached snapshot**.
 - `voltage: DoubleSupplier` gives the Control Hub input voltage. It is valid after init.
-- `disableExpansionHubCaching()` switches the Expansion Hub to AUTO. It throws if there is no
+- `disableExpansionHubCaching()` switches the Expansion Hub to AUTO, for the current OpMode only. It throws if there is no
   Expansion Hub. Call it in `onInit` (runs after `HubManager.init`).
 - `HubManager.init` runs **after** device and subsystem init, so reads made in `Subsystem.init`
   are not bulk-cached yet. `update()` is empty.
@@ -237,7 +261,9 @@ that port**, and it may be the same as a `BrickMotor`.
 Constructors: `(kP, kD, minKF, maxKF, kStatic)`, `(kP, kD, kF, kStatic)`, `(PDFSConstants)`.
 The setters are chainable (they return `this`): `setConstants(...)`, `setTarget`,
 `setErrorThreshold` (default 50), `setLimits(minPos, maxPos)`, `setFeedforwardMultiplier(m)`
-(clipped to [-1, 1]), `setKF`. `getKF(position)` returns the kF used at a position.
+(clipped to [-1, 1]), `setKF`, `reset()`. `getKF(position)` returns the kF used at a position.
+`reset()` forgets the last position, so the next `compute()` uses velocity 0. Call it when the
+controller is used again after a pause or after the encoder was reset. `target` is readable.
 
 `compute(current)` / `compute(current, target)` returns
 `kP·error − kD·velocity + static + feedforward`, where `error = target − current`. There is
@@ -292,19 +318,21 @@ All fields are `var`. The convention is **cm and degrees**, and the `Pose2D` con
 to those units.
 
 ### `Localizer` (interface)
-`getPosition(): Pose`, `getXVelocity()`, `getYVelocity()`, `getAngularVelocity()`.
+Extends `Updatable`. `init(hwMap)`, `update()`, `getPosition(): Pose` (cm, degrees), `getXVelocity()`,
+`getYVelocity()`, `getAngularVelocity()`. With `@Localizer`, BrickOpMode creates, inits and updates it.
 
-### `PinpointLocalizer` (`Updatable`, `Localizer`)
-- Setup order: `setHardwareMap(hwMap)` (chainable) → `init()`. The device name is **hardcoded
+### `PinpointLocalizer` (`Localizer`, `open`)
+- With `@Localizer`: extend it, override `init(hwMap)`, call `super.init(hwMap)`, then set the pod
+  offsets and directions. It doesn't reset the pose by itself.
+- By hand: `init(hwMap)`, or `setHardwareMap(hwMap)` (chainable) → `init()`. The device name is **hardcoded
   as `"pinpoint"`** and the pod type as `goBILDA_4_BAR_POD`.
 - The Pinpoint must have `update()` called every loop, otherwise every getter returns stale
-  data. The localizer isn't registered automatically, so add it with
+  data. Outside `@Localizer` it isn't registered automatically, so add it with
   `UpdatableManager.addUpdatable`.
-- Units: positions in cm and heading in **unnormalized degrees** by default (the getters take
-  unit overrides). Velocities are in cm/s and deg/s.
+- Units: cm and degrees. `getHeading()` is **unnormalized**, while the heading in `getPosition()` is
+  within ±180° (`getX`, `getY` and `getHeading` take unit overrides). Velocities are in cm/s and deg/s.
+- `setEncoderDirection(forwardPod, strafePod)`, in that order.
 - `setOffsets` / `setEncoderOffsets` do the same thing. `setPosition(...)`, `reset()`.
-- It has no no-arg-friendly setup, so the `@Localizer` reflection path couldn't use it as-is
-  even if that path were enabled.
 
 ### `Follower(hardwareMap)` (`Updatable`): holonomic point-to-point (mecanum)
 - Required order: `setMotorNames(fl, fr, rl, rr)` and `setMotorDirections(...)` **before
@@ -334,9 +362,8 @@ to those units.
 
 ### `Bindings` (abstract)
 - Override `update(gamepad1: Gamepad, gamepad2: Gamepad)`. BrickOpMode calls it once per main
-  loop, after the infrastructure. There is also an overload
-  `update(ByteArray, ByteArray)` that rebuilds `Gamepad`s from serialized state (meant for
-  playback).
+  loop, after the infrastructure. **Use only the gamepads passed in**: in a `@Playback` OpMode they're
+  the recorded ones.
 - It is created by reflection and **needs a public no-arg constructor**. It can't receive the
   OpMode's objects, so it gets to subsystems through a static/singleton (the example uses
   `RobotHardware.getInstance()`). Creating it is also the first thing that runs in the OpMode,
@@ -345,28 +372,31 @@ to those units.
   actions.
 
 ### Recording (`@TeleOp` + `@Recording` + `@Localizer` + `@Bindings`)
-Intended behaviour: gamepad1 **share** starts a 30 s recording (`onRecordingStart()`). Each
-loop, it stores `RobotState(timestamp ns, gamepad1/2 bytes, pose)`. After 30 s it calls
-`onRecordingEnd()` and rumbles both gamepads. gamepad1 **touchpad** saves the recording as JSON
-to `/sdcard/FIRST/recordings/` (lowercase `recordings`), and doesn't overwrite existing files
-(it adds a number).
-
-⚠️ The current code doesn't work end to end:
-- `latestRecordingData` is `lateinit`, and the 30 s check reads it **every loop before share is
-  pressed**, so a Recording OpMode crashes on its first loop.
-- The localizer is never created (the `@Localizer` reflection is commented out), so
-  `localizer.getPosition()` would throw too.
-- After 30 s, the end block runs **every loop** (`onRecordingEnd` and rumble repeat).
-- Filename handling: the `.json` strip discards its result (`dropLast` isn't assigned), and
-  `joinToString()` uses `", "`, so `"auto.json"` becomes `"auto, json"`. The first save attempt
-  has **no `.json` extension**, while `readFile` looks for `"$name.json"`. The
-  `lastSavedFile` telemetry shows `name0.json` even when that isn't the real name.
-- `writeFile()` is synchronous, so it stalls the loop while it serializes.
+- Releasing gamepad1 **share** starts a 30 s recording (`onRecordingStart()`). Releasing it again
+  during the recording starts over.
+- Each loop, right before the bindings, it stores `RobotState(timestamp, gamepad1/2 bytes, pose)`. The
+  timestamp is in ns since the start.
+- After 30 s it calls `onRecordingEnd()` once and rumbles both gamepads. Nothing is saved yet.
+- Releasing gamepad1 **touchpad** after that saves to `/sdcard/FIRST/recordings/` on a separate
+  thread. Presses during the recording are ignored. The result, or the error, shows in telemetry
+  under `Last recording`.
+- File names: `name.json`, then `name1.json`, `name2.json`… Existing files are never overwritten. A
+  trailing `.json` in the annotation is ignored, and an empty name becomes `autonomous`.
 - JSON format: an array of `{timestamp, gamepad1State (Base64), gamepad2State (Base64), x, y, heading}`.
+- The SDK's `shareWasReleased()` and `touchpadWasReleased()` are consumed on gamepad1, so bindings
+  can't use those.
 
 ### Playback (`@Autonomous` + `@Playback` + `@Bindings`)
-It reads the file into `readStates` during `handleAnnotations`. **Nothing replays it yet**
-(marked TODO, waiting on the path follower).
+- Reads the file on INIT and **throws if it's missing, malformed or empty**.
+- After START, it loads every recorded state that is due into two persistent `Gamepad`s, then calls
+  `bindings.update` with them. The `xWasPressed()` detectors therefore work, also when the loop is
+  slower than during the recording. The real gamepads are ignored.
+- When the recording ends, both gamepads are reset, so the bindings see released inputs.
+- `playbackPose` is the recorded pose at this moment (null before the first and after the last state).
+- ⚠️ **It's open loop.** It replays inputs and doesn't correct the position, so it drifts with wheel
+  slip and battery voltage. `playbackPose` and `localizer` are there to build a correction on.
+- Anything that reads the OpMode's own gamepads instead of the ones passed to `Bindings.update` isn't
+  replayed. The example `MecanumDrive` does this (`robot.gamepad1`), so it can't be played back as-is.
 
 ---
 
@@ -389,7 +419,6 @@ and run. The list is **cleared when the OpMode stops**, so register again in eac
 3. Put hardware I/O in `Subsystem.read()` / `write()` and logic in `compute()`. Never block.
 4. Lower `setWriteDelta` on motors that need fine power changes.
 5. Register `Updatable`s (profiles, localizers, follower) in `onInit` every run.
-6. Declare `addConflictGroup` in `onInit` or later. Remember that timeouts are in **ms**, and
-   don't schedule from inside a command.
-7. Before relying on `Follower` or
-   Recording/Playback, fix or work around the bugs listed above.
+6. Declare `addConflictGroup` in `onInit` or later. Remember that
+   `SleepCommand`/`WaitUntilCommand` take **ms** and `TimedCommand` **seconds**, and don't schedule from inside a command.
+7. Don't rely on `Follower` before fixing the bugs listed in §7.
